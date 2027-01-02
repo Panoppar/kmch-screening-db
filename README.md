@@ -1,5 +1,9 @@
 # kmch-screening-db
 
+<!-- kmch-stack:start -->
+> Part of the **KMCH stack**. How the repos fit together: [stack overview](https://github.com/Panoppar/kmch-bi/blob/main/docs/stack.md). Related repos are listed at the end of this page.
+<!-- kmch-stack:end -->
+
 The KMCH Screening database schema and migrations: MySQL 8, versioned with
 [golang-migrate](https://github.com/golang-migrate/migrate). This repo owns the
 schema only — no application code. It's deliberately framework/language agnostic
@@ -72,3 +76,20 @@ Point its connection string at the same database (same host/port in the same
 environment, or a replica). Do not let a second backend bring its own
 migrations for this schema — if it needs new tables or columns, that change
 belongs in this repo so there's one history both backends agree on.
+
+<!-- kmch-stack-repos:start -->
+## Related repositories
+
+Part of the KMCH stack; see the [stack overview](https://github.com/Panoppar/kmch-bi/blob/main/docs/stack.md) for how they fit together, ports and the order to start them in.
+
+| Repo | What |
+|---|---|
+| [KMCH-Screening-PoC](https://github.com/Panoppar/KMCH-Screening-PoC) | Patient screening app (LINE LIFF) and satisfaction survey |
+| [kmch-screening-backend](https://github.com/Panoppar/kmch-screening-backend) | Screening API |
+| [kmch-screening-db](https://github.com/Panoppar/kmch-screening-db) (this repo) | Screening database migrations (golang-migrate) |
+| [kmch-screening-engine](https://github.com/Panoppar/kmch-screening-engine) | Shared scoring engine and types for the app and the API |
+| [csvdyn](https://github.com/Panoppar/csvdyn) | Desktop app that de-identifies hospital CSV exports on the staff PC |
+| [kmch-admin](https://github.com/Panoppar/kmch-admin) | Staff upload page: lands csvdyn output in the warehouse |
+| [kmch-bi](https://github.com/Panoppar/kmch-bi) | Data warehouse (bronze/silver/gold), pipeline and Metabase dashboards |
+| [ML](https://github.com/Panoppar/ML) | Area clustering and priority models on the warehouse |
+<!-- kmch-stack-repos:end -->
