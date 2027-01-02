@@ -1,0 +1,17 @@
+# main must stay deployment-ready: development defaults live on the dev branch.
+name: prod-guard
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  no-dev-defaults:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          bad=0
+          [ -e dev ] && { echo "::error::dev/ is dev-branch only"; bad=1; }
+          if grep -nE "PASSWORD[^=]*=[^$ ]|PASSWORD:-" docker-compose.yml .env.example; then echo "::error::no default passwords on main"; bad=1; fi
+          exit $bad

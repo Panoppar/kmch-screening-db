@@ -1,0 +1,39 @@
+# Every migration must apply on a fresh MySQL, roll all the way back and apply again.
+name: migrations
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+jobs:
+  up-down-up:
+    runs-on: ubuntu-latest
+    env:
+      DB_NAME: kmch_screening
+      DB_USER: kmch
+      DB_PASSWORD: ci-only-password
+      DB_ROOT_PASSWORD: ci-only-root-password
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every up migration has a down
+        run: |
+          bad=0
+          for up in migrations/*.up.sql; do
+            [ -f "${up%.up.sql}.down.sql" ] || { echo "::error::no down migration for $up"; bad=1; }
+          done
+          exit $bad
+      - run: docker compose up -d --wait mysql
+      - name: up
+        run: docker compose run --rm migrate
+      - name: version is the latest migration
+        run: |
+          want=$(ls migrations/*.up.sql | sed -E 's#.*/0*([0-9]+)_.*#\1#' | sort -n | tail -1)
+          got=$(docker compose run --rm migrate -path /migrations -database "mysql://$DB_USER:$DB_PASSWORD@tcp(mysql:3306)/$DB_NAME" version 2>&1 | tail -1)
+          echo "want $want got $got"; [ "$got" = "$want" ]
+      - name: down all
+        run: docker compose run --rm migrate -path /migrations -database "mysql://$DB_USER:$DB_PASSWORD@tcp(mysql:3306)/$DB_NAME" down -all
+      - name: only golang-migrate's own table is left
+        run: |
+          left=$(docker compose exec -T mysql sh -c 'mysql -N -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=\"kmch_screening\" AND table_name <> \"schema_migrations\""' 2>/dev/null)
+          echo "tables left: $left"; [ "$left" = "0" ]
+      - name: up again
+        run: docker compose run --rm migrate

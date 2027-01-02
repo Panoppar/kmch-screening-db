@@ -1,5 +1,9 @@
 name: kmch-screening-db
 
+# Production-ready: every password comes from .env (see .env.example) and MySQL
+# listens on localhost only. kmch-screening-backend's compose files include this
+# file, so it is the one definition of the screening database.
+
 services:
   mysql:
     image: mysql:8.4
@@ -7,20 +11,24 @@ services:
     environment:
       MYSQL_DATABASE: ${DB_NAME:-kmch_screening}
       MYSQL_USER: ${DB_USER:-kmch}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-kmch}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
     ports:
-      - '${DB_PORT:-3306}:3306'
+      - '${DB_BIND:-127.0.0.1}:${DB_PORT:-3306}:3306'
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost', '-u', 'root', '-p${DB_ROOT_PASSWORD:-root}']
+      # Over TCP (127.0.0.1), so the temporary server MySQL runs during first-time setup
+      # (socket only) never counts as healthy; migrate then never races it. The password
+      # is read inside the container, so it never appears in the command.
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -u root -p"$$MYSQL_ROOT_PASSWORD" --silent']
       interval: 5s
       timeout: 5s
       retries: 20
 
   # One-shot: applies every migration in migrations/ and exits. Re-run any time;
   # golang-migrate tracks the applied version in its own schema_migrations table.
+  # Other migrate commands: `docker compose run --rm migrate -path /migrations -database "<dsn>" version`.
   migrate:
     image: migrate/migrate:v4.18.1
     depends_on:
@@ -33,7 +41,7 @@ services:
         '-path',
         '/migrations',
         '-database',
-        'mysql://${DB_USER:-kmch}:${DB_PASSWORD:-kmch}@tcp(mysql:3306)/${DB_NAME:-kmch_screening}',
+        'mysql://${DB_USER:-kmch}:${DB_PASSWORD:?set DB_PASSWORD in .env}@tcp(mysql:3306)/${DB_NAME:-kmch_screening}',
         'up',
       ]
     restart: 'no'

@@ -54,21 +54,43 @@ repo's `docs/HANDOFF.md` for how these map to the API.
 ## Running it locally
 
 ```bash
-cp .env.example .env
-make up            # starts MySQL in docker and applies every migration
+cp .env.example .env   # then set DB_PASSWORD and DB_ROOT_PASSWORD
+make up                # starts MySQL in docker and applies every migration
 make migrate-version
-make down          # stop (add `volumes=1` to also delete the data)
+make down              # stop (add `volumes=1` to also delete the data)
 ```
 
-Any backend can then connect with:
+Any backend can then connect with
+`mysql://<DB_USER>:<DB_PASSWORD>@localhost:3306/kmch_screening`, or from the
+same docker network with `tcp(mysql:3306)`. `kmch-screening-backend`'s
+compose files include this repo's `docker-compose.yml`, so there is one
+definition of the database.
 
-```
-mysql://kmch:kmch@localhost:3306/kmch_screening
-```
+### Without make (Windows PowerShell)
 
-(or, from inside the same docker network, `tcp(mysql:3306)` — see
-`kmch-screening-backend`'s `docker-compose.yml` for how the two repos are wired
-together for integration testing.)
+Each target is a single command, run in this folder (set `$dsn` once:
+`$dsn = "mysql://kmch:<DB_PASSWORD>@tcp(mysql:3306)/kmch_screening"`):
+
+| make | docker compose |
+|---|---|
+| `make up` | `docker compose up -d --wait mysql; docker compose run --rm migrate` |
+| `make migrate-up` | `docker compose run --rm migrate` |
+| `make migrate-version` | `docker compose run --rm migrate -path /migrations -database $dsn version` |
+| `make migrate-down-1` | `docker compose run --rm migrate -path /migrations -database $dsn down 1` |
+| `make migrate-down` | `docker compose run --rm migrate -path /migrations -database $dsn down -all` |
+| `make new name=x` | `docker run --rm -v "${PWD}/migrations:/migrations" migrate/migrate:v4.18.1 create -ext sql -dir /migrations -seq x` |
+| `make down` | `docker compose down` (add `-v` to delete the data) |
+
+## Branches: main is production, dev has the development defaults
+
+- `main` is deployment-ready: no default passwords; CI applies every
+  migration up, all the way down and up again on a fresh MySQL.
+- `dev` is `main` plus `dev/.env.dev`, fixed throwaway passwords for a local
+  database: `docker compose --env-file dev/.env.dev up -d`. Never use it for
+  a real database.
+- Work goes to `main` (feature branch → pull request); `main` is merged into
+  `dev`, never the other way. A check on `main` fails if dev-only files or
+  default passwords appear there.
 
 ## Adding a second consuming backend later
 
