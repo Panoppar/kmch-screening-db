@@ -1,0 +1,4 @@
+# make and shells choke on CRLF line endings, which Windows checkouts would otherwise produce.
+Makefile text eol=lf
+*.sql text eol=lf
+*.yml text eol=lf
